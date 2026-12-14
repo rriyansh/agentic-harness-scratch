@@ -2,3 +2,4 @@ __pycache__/
 *.py[cod]
 .venv/
 agent-trace.jsonl
+readiness.jsonl
