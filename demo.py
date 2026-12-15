@@ -1,5 +1,7 @@
 """Run the dashboard with Python 3.10+; no credentials or dependencies required."""
 import argparse
+from collections import Counter
+import json
 import math
 from pathlib import Path
 import sys
@@ -29,6 +31,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trace", type=Path, default=Path("agent-trace.jsonl"))
     parser.add_argument("--delay", type=float, default=None, help="Seconds between displayed steps (0 to 1)")
+    parser.add_argument("--json", action="store_true", help="Print one machine-readable run summary")
     args = parser.parse_args()
     interactive = sys.stdout.isatty()
     delay = args.delay if args.delay is not None else (.18 if interactive else 0)
@@ -40,7 +43,8 @@ def main() -> None:
                     timeout_s=10, max_steps=4)
     fixture_directory = Path(__file__).resolve().parent / "examples"
     agent = Agent(describe_step, build_tools(policy, fixture_directory), policy, Trace(args.trace))
-    print("Agent harness | deterministic, local demo", flush=True)
+    if not args.json:
+        print("Agent harness | deterministic, local demo", flush=True)
 
     def show(step: Step) -> None:
         tool = terminal_safe(step.tool or "(finish)")
@@ -54,9 +58,20 @@ def main() -> None:
         print(("\r\x1b[2K" if interactive and delay else "") + line, flush=True)
 
     try:
-        result = agent.run("Summarize the latest project note.", on_step=show)
+        result = agent.run("Summarize the latest project note.", on_step=None if args.json else show)
     except OSError as exc:
         parser.exit(2, f"demo: cannot complete run with trace {args.trace}: {exc.strerror or exc}\n")
+    if args.json:
+        print(json.dumps({
+            "schema_version": 1,
+            "run_id": result.run_id,
+            "status": result.status,
+            "steps": len(result.steps),
+            "outcomes": dict(Counter(step.status for step in result.steps)),
+        }, sort_keys=True))
+        if result.status != "finished":
+            raise SystemExit(1)
+        return
     print("\nTrace summary")
     print("step  tool         outcome")
     for step in result.steps:

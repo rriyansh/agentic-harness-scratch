@@ -34,6 +34,7 @@ class Result:
     status: str
     answer: str | None
     steps: tuple[Step, ...]
+    run_id: str | None = None
 
 
 def run_loop(prompt: str, model: Callable,

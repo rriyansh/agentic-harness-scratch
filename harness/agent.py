@@ -1,5 +1,6 @@
 """Compose a trusted model adapter, permission policy, and optional observer."""
 from collections.abc import Callable
+from dataclasses import replace
 import time
 
 from .loop import Result, Step, run_loop
@@ -25,4 +26,5 @@ class Agent:
             if on_step:
                 on_step(step)
 
-        return run_loop(prompt, self.model, self.tools, self.policy, observe, self.clock)
+        result = run_loop(prompt, self.model, self.tools, self.policy, observe, self.clock)
+        return replace(result, run_id=run_id) if run_id is not None else result

@@ -1,4 +1,5 @@
 """Checks for demo behavior at the command-line entry point."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -23,3 +24,27 @@ class DemoCLITests(unittest.TestCase):
             self.assertNotIn("Traceback", result.stderr)
             self.assertNotIn("Result (finished)", result.stdout)
             self.assertFalse(trace.exists())
+
+    def test_json_summaries_correlate_with_each_run_in_a_shared_trace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trace = Path(folder) / "trace.jsonl"
+            summaries = []
+            for _ in range(2):
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "demo.py"), "--trace", str(trace), "--json"],
+                    capture_output=True, text=True, check=False, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(result.stdout.splitlines()), 1)
+                summary = json.loads(result.stdout)
+                self.assertEqual(set(summary), {"schema_version", "run_id", "status", "steps", "outcomes"})
+                self.assertEqual(summary["schema_version"], 1)
+                self.assertEqual(summary["status"], "finished")
+                self.assertEqual(summary["steps"], 4)
+                self.assertEqual(summary["outcomes"], {"allowed": 2, "denied": 1, "finished": 1})
+                summaries.append(summary)
+
+            self.assertNotEqual(summaries[0]["run_id"], summaries[1]["run_id"])
+            events = [json.loads(line) for line in trace.read_text().splitlines()]
+            self.assertEqual([event["run_id"] for event in events],
+                             [summary["run_id"] for summary in summaries for _ in range(4)])
