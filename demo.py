@@ -53,7 +53,10 @@ def main() -> None:
         line = f"{prefix} | policy={step.status} | {terminal_safe(step.observation).strip()}"
         print(("\r\x1b[2K" if interactive and delay else "") + line, flush=True)
 
-    result = agent.run("Summarize the latest project note.", on_step=show)
+    try:
+        result = agent.run("Summarize the latest project note.", on_step=show)
+    except OSError as exc:
+        parser.exit(2, f"demo: cannot complete run with trace {args.trace}: {exc.strerror or exc}\n")
     print("\nTrace summary")
     print("step  tool         outcome")
     for step in result.steps:
