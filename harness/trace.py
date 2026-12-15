@@ -1,5 +1,6 @@
 """Append one JSON object per step; observations and prompts stay out by default."""
 from dataclasses import asdict
+import io
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -22,5 +23,10 @@ class Trace:
         # Public labels are displayed to the caller but may include model text.
         # Persist only operational fields, not free-form hints.
         del record["label"]
-        with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(record, ensure_ascii=True, allow_nan=False) + "\n")
+        line = json.dumps(record, ensure_ascii=True, allow_nan=False).encode("ascii") + b"\n"
+        with self.path.open("a+b") as handle:
+            if handle.seek(0, io.SEEK_END):
+                handle.seek(-1, io.SEEK_END)
+                if handle.read(1) != b"\n":
+                    raise OSError("existing trace does not end with a newline; choose a new trace path")
+            handle.write(line)
