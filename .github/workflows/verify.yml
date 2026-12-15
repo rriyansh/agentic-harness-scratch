@@ -38,3 +38,5 @@ jobs:
           assert "Result (finished)" in (root / "demo.log").read_text()
           assert all("observation" not in event for event in events)
           PY
+          python demo.py --json --trace "$scratch/trace.jsonl" > "$scratch/summary.json"
+          python -m harness.verify_trace "$scratch/summary.json" "$scratch/trace.jsonl"

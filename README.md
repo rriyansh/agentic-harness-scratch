@@ -30,6 +30,22 @@ The mock model acknowledges its request, asks to run a command that the policy d
 
 For CI or scripts, run `python demo.py --json --trace my-run.jsonl`. It prints one JSON object with the run status, step count, outcome counts and the run ID shared by that run’s trace records. It omits the prompt, observations and final answer. A non-finished run still exits nonzero.
 
+### Verify an archived run
+
+A CI job that saves the JSON summary and trace can recheck that the trace
+contains the same ordered steps, outcomes and terminal status for that run:
+
+~~~sh
+python demo.py --json --trace agent-trace.jsonl > run-summary.json
+python -m harness.verify_trace run-summary.json agent-trace.jsonl
+~~~
+
+Use the verifier after the run has finished writing the trace. It reads the
+[JSON Lines](https://jsonlines.org/) trace one record at a time without changing
+either file. It exits 0 for a match, 1 for a mismatch or a missing run, and 2
+for invalid or unreadable data. It checks consistency, not authenticity or
+cryptographic integrity.
+
 ## Architecture
 
 ~~~text
