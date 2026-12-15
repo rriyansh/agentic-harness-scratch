@@ -1,0 +1,72 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class VerifyTraceTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.trace = Path(folder.name) / "trace.jsonl"
+        self.summary = Path(folder.name) / "summary.json"
+        for _ in range(2):
+            run = self.run_cli("demo.py", "--json", "--trace", self.trace)
+            self.assertEqual(run.returncode, 0, run.stderr)
+        self.summary.write_text(run.stdout, encoding="utf-8")
+        self.lines = self.trace.read_bytes().splitlines(keepends=True)
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, *args], cwd=ROOT, capture_output=True, text=True, timeout=10,
+        )
+
+    def verify(self):
+        return self.run_cli("-m", "harness.verify_trace", self.summary, self.trace)
+
+    def test_matches_run_in_shared_trace_without_writing(self):
+        before = self.trace.read_bytes(), self.summary.read_bytes()
+        result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Verified 4 trace steps", result.stdout)
+        self.assertEqual(before, (self.trace.read_bytes(), self.summary.read_bytes()))
+
+    def test_missing_run_and_truncated_or_reordered_steps_mismatch(self):
+        for lines in (self.lines[:4], self.lines[:-1], self.lines[:-2] + self.lines[-2:][::-1]):
+            with self.subTest(lines=lines):
+                self.trace.write_bytes(b"".join(lines))
+                self.assertEqual(self.verify().returncode, 1)
+
+    def test_changed_outcomes_mismatch(self):
+        event = json.loads(self.lines[-2])
+        event["status"] = "denied"
+        self.lines[-2] = json.dumps(event).encode() + b"\n"
+        self.trace.write_bytes(b"".join(self.lines))
+        result = self.verify()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("outcome counts", result.stderr)
+
+    def test_malformed_oversized_or_unterminated_trace_is_input_error(self):
+        for line in (b'{}', b'{broken}\n', b" " * 65536 + b"{}\n"):
+            with self.subTest(length=len(line)):
+                self.trace.write_bytes(b"".join(self.lines) + line)
+                result = self.verify()
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_invalid_summary_is_input_error(self):
+        summary = json.loads(self.summary.read_text())
+        summary["steps"] = True
+        self.summary.write_text(json.dumps(summary), encoding="utf-8")
+        result = self.verify()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("version 1 schema", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
