@@ -4,9 +4,11 @@ A zero-dependency, offline Python lab for understanding tool-calling agents. It 
 
 ## Which workflow should I run?
 
-The default branch contains the offline harness demo below. To check an actual version/build/changelog/JUnit packet, use the [release-packet revision](https://github.com/rriyansh/release-readiness-agent/tree/8c031c37445224116410ec1a7d0b0c193f13d9f6), where the gate and fixture packets are available together. In that checkout:
+The default branch contains the offline harness demo below. The optional release-packet checker uses that harness but is not on `main` yet. In a fresh `main` clone, fetch [PR #5](https://github.com/rriyansh/release-readiness-agent/pull/5) and restore only its checker and fixtures from the pinned revision. Keep the harness from `main`; checking out the packet revision by itself will not run the demo.
 
 ~~~sh
+git fetch origin refs/pull/5/head
+git restore --source=8c031c37445224116410ec1a7d0b0c193f13d9f6 -- release_check examples/packets
 python -m release_check --packet examples/packets/go
 python -m release_check --packet examples/packets/no-go --json
 ~~~
