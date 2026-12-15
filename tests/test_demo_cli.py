@@ -48,3 +48,18 @@ class DemoCLITests(unittest.TestCase):
             events = [json.loads(line) for line in trace.read_text().splitlines()]
             self.assertEqual([event["run_id"] for event in events],
                              [summary["run_id"] for summary in summaries for _ in range(4)])
+
+    def test_unterminated_trace_remains_unchanged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trace = Path(folder) / "trace.jsonl"
+            for original in (b'{"run_id":"interrupted"', b'{"run_id":"complete"}'):
+                with self.subTest(original=original):
+                    trace.write_bytes(original)
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "demo.py"), "--trace", str(trace), "--json"],
+                        capture_output=True, text=True, check=False, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertFalse(result.stdout)
+                    self.assertIn("existing trace does not end with a newline", result.stderr)
+                    self.assertEqual(trace.read_bytes(), original)
