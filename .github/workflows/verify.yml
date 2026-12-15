@@ -1,0 +1,40 @@
+name: Offline harness demo
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Run regression tests
+        run: python -m unittest discover -s tests
+      - name: Run offline example
+        shell: bash
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          python demo.py --delay 0 --trace "$scratch/trace.jsonl" > "$scratch/demo.log"
+          python - "$scratch" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          
+          root = Path(sys.argv[1])
+          events = [json.loads(line) for line in (root / "trace.jsonl").read_text().splitlines()]
+          assert [event["status"] for event in events] == ["allowed", "denied", "allowed", "finished"]
+          assert "Result (finished)" in (root / "demo.log").read_text()
+          assert all("observation" not in event for event in events)
+          PY
