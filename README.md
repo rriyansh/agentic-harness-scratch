@@ -28,6 +28,8 @@ The demo updates the active row with carriage returns and ANSI in an interactive
 
 The mock model acknowledges its request, asks to run a command that the policy denies, recovers by reading an approved note, and finishes with the note. Each row shows public intent, tool, policy result and observation; the summary table shows outcomes again without the observations.
 
+For CI or scripts, run `python demo.py --json --trace my-run.jsonl`. It prints one JSON object with the run status, step count, outcome counts and the run ID shared by that run’s trace records. It omits the prompt, observations and final answer. A non-finished run still exits nonzero.
+
 ## Architecture
 
 ~~~text
