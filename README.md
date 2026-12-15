@@ -1,8 +1,21 @@
-# Agentic Harness from Scratch
+# Release Readiness Agent
 
 A zero-dependency, offline Python lab for understanding tool-calling agents. It shows a model decision, the permission check, and the resulting observation as separate steps. The model is a deterministic function: no API keys, network calls, shell commands, or SDKs.
 
-## Run
+## Which workflow should I run?
+
+The default branch contains the offline harness demo below. The optional release-packet checker uses that harness but is not on `main` yet. In a fresh `main` clone, fetch [PR #5](https://github.com/rriyansh/release-readiness-agent/pull/5) and restore only its checker and fixtures from the pinned revision. Keep the harness from `main`; checking out the packet revision by itself will not run the demo.
+
+~~~sh
+git fetch origin refs/pull/5/head
+git restore --source=8c031c37445224116410ec1a7d0b0c193f13d9f6 -- release_check examples/packets
+python -m release_check --packet examples/packets/go
+python -m release_check --packet examples/packets/no-go --json
+~~~
+
+The failing fixture intentionally exits with code 1. A GO result means the supplied packet passes its consistency checks; it is not a deployment, an artifact signature check, or a substitute for release approval.
+
+## Run the harness demo
 
 Requires Python 3.10 or newer. From the repository root:
 
