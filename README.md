@@ -2,6 +2,15 @@
 
 A zero-dependency, offline Python lab for understanding tool-calling agents. It shows a model decision, the permission check, and the resulting observation as separate steps. The model is a deterministic function: no API keys, network calls, shell commands, or SDKs.
 
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Runtime | Python 3.10+ and standard library only; deterministic planner with no model API or external SDK |
+| Tool execution | Local permission-gated harness exposes release packet checks for version, build, changelog, and JUnit evidence |
+| Audit and replay | JSON run summaries, JSONL traces, and a local consistency checker (`harness.verify_trace`) |
+| Verification | Built-in `unittest` and bundled GO/NO-GO release packets; no external services required |
+
 ## Which workflow should I run?
 
 Start with the harness demo on `main` to see a permission decision and a local
