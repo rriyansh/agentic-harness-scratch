@@ -16,11 +16,22 @@ def _reject_non_json(value: str) -> None:
     raise ValueError("Non-JSON numeric constant")
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("duplicate JSON key")
+        fields[key] = value
+    return fields
+
+
 def _read_object(record: bytes, name: str) -> dict:
     if len(record) > _MAX_RECORD_BYTES:
         raise ValueError(f"{name} exceeds 64 KiB")
     try:
-        value = json.loads(record.decode("utf-8"), parse_constant=_reject_non_json)
+        value = json.loads(
+            record.decode("utf-8"), parse_constant=_reject_non_json, object_pairs_hook=_unique_object,
+        )
     except (UnicodeError, ValueError, RecursionError):
         raise ValueError(f"{name} is not valid UTF-8 JSON") from None
     if not isinstance(value, dict):

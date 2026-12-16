@@ -59,6 +59,18 @@ class VerifyTraceTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
+    def test_duplicate_json_keys_are_invalid_in_summary_and_trace(self):
+        summary_bytes = self.summary.read_bytes()
+        self.summary.write_bytes(summary_bytes.replace(b"{", b'{"steps": 4, ', 1))
+        self.assertEqual(self.verify().returncode, 2)
+        self.summary.write_bytes(summary_bytes)
+
+        duplicate = self.lines[-1].replace(b"{", b'{"status": "finished", ', 1)
+        self.trace.write_bytes(b"".join(self.lines[:-1]) + duplicate)
+        result = self.verify()
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("trace line", result.stderr)
+
     def test_invalid_summary_is_input_error(self):
         summary = json.loads(self.summary.read_text())
         summary["steps"] = True
