@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import BinaryIO
 
-_MAX_RECORD_BYTES = 64 * 1024
+from .trace import MAX_RECORD_BYTES
 _TERMINAL = {"finished", "failed", "timeout"}
 _EVENTS = {"allowed", "denied"} | _TERMINAL
 
@@ -26,7 +26,7 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _read_object(record: bytes, name: str) -> dict:
-    if len(record) > _MAX_RECORD_BYTES:
+    if len(record) > MAX_RECORD_BYTES:
         raise ValueError(f"{name} exceeds 64 KiB")
     try:
         value = json.loads(
@@ -40,7 +40,7 @@ def _read_object(record: bytes, name: str) -> dict:
 
 
 def _read_summary(handle: BinaryIO) -> dict:
-    summary = _read_object(handle.read(_MAX_RECORD_BYTES + 1), "summary")
+    summary = _read_object(handle.read(MAX_RECORD_BYTES + 1), "summary")
     run_id = summary.get("run_id")
     steps = summary.get("steps")
     outcomes = summary.get("outcomes")
@@ -66,7 +66,7 @@ def check_trace(summary: dict, handle: BinaryIO) -> str | None:
     fallback_status = "step_limit"
     mismatch = None
     line_number = 0
-    while record := handle.readline(_MAX_RECORD_BYTES + 1):
+    while record := handle.readline(MAX_RECORD_BYTES + 1):
         line_number += 1
         name = f"trace line {line_number}"
         event = _read_object(record, name)

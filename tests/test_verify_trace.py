@@ -5,6 +5,9 @@ import sys
 import tempfile
 import unittest
 
+from harness.loop import Step
+from harness.trace import Trace
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -70,6 +73,15 @@ class VerifyTraceTests(unittest.TestCase):
         result = self.verify()
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("trace line", result.stderr)
+
+    def test_writer_rejects_oversized_serialized_record_before_append(self):
+        before = self.trace.read_bytes()
+        step = Step(1, "", None, "finished", "é" * 12000, 0)
+        recorder = Trace(self.trace, include_observation=True)
+        with self.assertRaisesRegex(OSError, "trace record exceeds 64 KiB"):
+            recorder.append(recorder.new_run(), step)
+        self.assertEqual(self.trace.read_bytes(), before)
+        self.assertEqual(self.verify().returncode, 0)
 
     def test_invalid_summary_is_input_error(self):
         summary = json.loads(self.summary.read_text())
