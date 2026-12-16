@@ -57,11 +57,23 @@ def _read_summary(handle: BinaryIO) -> dict:
         or sum(outcomes.values()) != steps
     ):
         raise ValueError("summary does not match the demo's version 1 schema")
+    records = summary.get("step_records")
+    if "step_records" in summary and (
+        not isinstance(records, list) or len(records) != steps
+        or any(not isinstance(item, dict) or set(item) != {"tool", "status"}
+               or (item["tool"] is not None and not isinstance(item["tool"], str))
+               or not isinstance(item["status"], str) or item["status"] not in _EVENTS
+               for item in records)
+    ):
+        raise ValueError("summary contains invalid step records")
+    if "release_report" in summary and records is None:
+        raise ValueError("release summary requires ordered step records")
     return summary
 
 
 def check_trace(summary: dict, handle: BinaryIO) -> str | None:
     counts: Counter[str] = Counter()
+    expected_records = summary.get("step_records")
     count = 0
     fallback_status = "step_limit"
     mismatch = None
@@ -80,6 +92,9 @@ def check_trace(summary: dict, handle: BinaryIO) -> str | None:
             mismatch = "trace steps are out of order or appear after a terminal step"
         if not isinstance(status, str) or status not in _EVENTS:
             raise ValueError(f"{name} has an invalid event status")
+        if expected_records is not None and count <= len(expected_records):
+            if "tool" not in event or expected_records[count - 1] != {"tool": event["tool"], "status": status}:
+                mismatch = "trace tool or status differs from the ordered step records"
         counts[status] += 1
         if status in _TERMINAL:
             fallback_status = status

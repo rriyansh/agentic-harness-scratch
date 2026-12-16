@@ -8,9 +8,38 @@ Start with the harness demo on `main` to see a permission decision and a local
 trace. To verify a saved JSON summary against its trace, follow
 [Verify an archived run](#verify-an-archived-run).
 
-The release-packet checker from [PR #5](https://github.com/rriyansh/release-readiness-agent/pull/5)
-is experimental and is not installed by cloning `main`. No command in the
-quickstart fetches review branches or modifies tracked files.
+The release-packet checker integrates the gate logic from
+[PR #4](https://github.com/rriyansh/release-readiness-agent/pull/4)
+and the workflow described in
+[PR #5](https://github.com/rriyansh/release-readiness-agent/pull/5).
+
+## Check release evidence
+
+~~~sh
+python demo.py --packet go --json --trace agent-trace.jsonl > release-summary.json
+python -m harness.verify_trace release-summary.json agent-trace.jsonl
+python demo.py --packet no-go
+python -m release_check --packet /path/to/reviewed-packet --json
+~~~
+
+The demo selects a bundled packet and exposes one allowlisted tool with no
+arguments; the model cannot choose paths. In the standalone CLI the operator
+selects a trusted directory. Evidence is read only from four bounded,
+fixed-name regular files:
+
+| File | Evidence checked |
+| --- | --- |
+| `release.json` | SemVer version and full candidate commit |
+| `build.json` | Matching version and commit, successful status, and JUnit SHA-256 |
+| `CHANGELOG.md` | One candidate-version heading with release notes |
+| `tests.xml` | Matching digest, at least one passing case, no failures or errors |
+
+JSON findings link to local basenames, SHA-256 hashes, and sizes when evidence
+could be read. GO exits 0 and NO-GO exits 1; a denied or incomplete check is
+NO-GO. The trace does not record raw fixture contents or findings. Archived
+packet demo summaries also carry ordered tool/status records; the verifier
+checks those against the trace, not the contents of the release report.
+The checker does not authenticate the evidence producer or publish anything.
 
 ## Run the harness demo
 
