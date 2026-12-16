@@ -1,6 +1,8 @@
 name: Offline harness demo
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches:
       - main
