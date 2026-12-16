@@ -94,3 +94,7 @@ The registry accepts scalar string, integer, finite number and boolean fields. U
 - Trace lines include a run ID, step index, tool and outcome. Prompts and arguments are not logged; observations are excluded by default. Trace writing and local fixture preparation assume a trusted host and filesystem.
 
 Design references: [ReAct](https://github.com/ysymyth/ReAct) for decision/action/observation and [Swarm](https://github.com/openai/swarm) for a minimal tool-call loop. This implementation is original and uses no external framework.
+
+Trace records are limited to 64 KiB after JSON encoding. An oversized record is
+rejected before it is appended; leave observation recording disabled or shorten
+the observation before retrying with a new run.
