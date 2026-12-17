@@ -48,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
         for finding in report["findings"]:
             links = ", ".join(source["path"] for source in finding["sources"])
             print(f"[{finding['status'].upper()}] {finding['gate']}: {finding['detail']} ({links})")
+            if counts := finding["counts"]:
+                print("  JUnit: {tests} total, {passed} passed, {failures} failed, "
+                      "{errors} errors, {skipped} skipped.".format(**counts))
             if finding["remediation"]:
                 print(f"  Next: {finding['remediation']}")
     return 0 if report["decision"] == "GO" else 1

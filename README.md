@@ -39,7 +39,9 @@ could be read. GO exits 0 and NO-GO exits 1; a denied or incomplete check is
 NO-GO. The trace does not record raw fixture contents or findings. Archived
 packet demo summaries also carry ordered tool/status records; the verifier
 checks those against the trace, not the contents of the release report.
-The checker does not authenticate the evidence producer or publish anything.
+The human-readable report includes JUnit testcase counts when available, even
+when the gate fails. The checker does not authenticate the evidence producer
+or publish anything.
 
 To run the standalone checker without creating your own packet, use the
 bundled examples from the repository root:

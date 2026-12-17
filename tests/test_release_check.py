@@ -101,6 +101,14 @@ class ReleaseCheckTests(unittest.TestCase):
                          ["inspect_candidate", "inspect_build", "inspect_changelog", "inspect_tests", None])
         self.assertNotIn("observation", records[0])
 
+    def test_human_no_go_report_includes_junit_counts(self):
+        self.junit('<testsuite><testcase name="passes"/><testcase name="fails">'
+                   '<failure/></testcase><testcase name="skips"><skipped/></testcase></testsuite>')
+        code, out, err = self.cli()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("JUnit: 3 total, 1 passed, 1 failed, 0 errors, 1 skipped.", out)
+        self.assertIn("Fix failing tests", out)
+
     def test_standalone_cli_keeps_json_report_when_gate_fails(self):
         checkout = Path(__file__).resolve().parents[1]
         result = subprocess.run(
