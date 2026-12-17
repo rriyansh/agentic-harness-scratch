@@ -90,10 +90,10 @@ def main() -> None:
             "status": result.status,
             "steps": len(result.steps),
             "outcomes": dict(Counter(step.status for step in result.steps)),
+            "step_records": [{"tool": step.tool, "status": step.status} for step in result.steps],
         }
         if report is not None:
             summary["release_report"] = report
-            summary["step_records"] = [{"tool": step.tool, "status": step.status} for step in result.steps]
         print(json.dumps(summary, sort_keys=True))
         if result.status != "finished" or (report is not None and report["decision"] != "GO"):
             raise SystemExit(1)

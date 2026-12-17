@@ -37,11 +37,17 @@ class DemoCLITests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(len(result.stdout.splitlines()), 1)
                 summary = json.loads(result.stdout)
-                self.assertEqual(set(summary), {"schema_version", "run_id", "status", "steps", "outcomes"})
+                self.assertEqual(set(summary), {"schema_version", "run_id", "status", "steps", "outcomes", "step_records"})
                 self.assertEqual(summary["schema_version"], 1)
                 self.assertEqual(summary["status"], "finished")
                 self.assertEqual(summary["steps"], 4)
                 self.assertEqual(summary["outcomes"], {"allowed": 2, "denied": 1, "finished": 1})
+                self.assertEqual(summary["step_records"], [
+                    {"tool": "echo", "status": "allowed"},
+                    {"tool": "bash_mock", "status": "denied"},
+                    {"tool": "file_read", "status": "allowed"},
+                    {"tool": None, "status": "finished"},
+                ])
                 summaries.append(summary)
 
             self.assertNotEqual(summaries[0]["run_id"], summaries[1]["run_id"])

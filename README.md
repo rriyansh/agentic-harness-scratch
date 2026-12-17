@@ -82,7 +82,7 @@ The demo updates the active row with carriage returns and ANSI in an interactive
 
 The mock model acknowledges its request, asks to run a command that the policy denies, recovers by reading an approved note, and finishes with the note. Each row shows public intent, tool, policy result and observation; the summary table shows outcomes again without the observations.
 
-For CI or scripts, run `python demo.py --json --trace my-run.jsonl`. It prints one JSON object with the run status, step count, outcome counts and the run ID shared by that run’s trace records. It omits the prompt, observations and final answer. A non-finished run still exits nonzero.
+For CI or scripts, run `python demo.py --json --trace my-run.jsonl`. It prints one JSON object with the run status, step count, outcome counts, ordered tool/status records, and the run ID shared by that run’s trace records. It omits the prompt, observations and final answer. A non-finished run still exits nonzero.
 
 ### Verify an archived run
 
@@ -98,7 +98,8 @@ Use the verifier after the run has finished writing the trace. It reads the
 [JSON Lines](https://jsonlines.org/) trace one record at a time without changing
 either file. It exits 0 for a match, 1 for a mismatch or a missing run, and 2
 for invalid or unreadable data. It checks consistency, not authenticity or
-cryptographic integrity.
+cryptographic integrity. Archived non-packet summaries without ordered records
+can still verify counts and terminal status, but cannot verify tool names.
 
 ## Architecture
 

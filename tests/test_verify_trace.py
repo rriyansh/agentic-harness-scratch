@@ -45,6 +45,22 @@ class VerifyTraceTests(unittest.TestCase):
                 self.trace.write_bytes(b"".join(lines))
                 self.assertEqual(self.verify().returncode, 1)
 
+    def test_changed_tool_with_same_outcome_is_a_mismatch(self):
+        event = json.loads(self.lines[-2])
+        event["tool"] = "echo"
+        self.lines[-2] = json.dumps(event).encode() + b"\n"
+        self.trace.write_bytes(b"".join(self.lines))
+        result = self.verify()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("trace tool or status", result.stderr)
+
+    def test_legacy_non_packet_summary_still_verifies(self):
+        legacy = json.loads(self.summary.read_text())
+        del legacy["step_records"]
+        self.summary.write_text(json.dumps(legacy), encoding="utf-8")
+        result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_changed_outcomes_mismatch(self):
         event = json.loads(self.lines[-2])
         event["status"] = "denied"
@@ -52,7 +68,7 @@ class VerifyTraceTests(unittest.TestCase):
         self.trace.write_bytes(b"".join(self.lines))
         result = self.verify()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("outcome counts", result.stderr)
+        self.assertIn("tool or status", result.stderr)
 
     def test_malformed_oversized_or_unterminated_trace_is_input_error(self):
         for line in (b'{}', b'{broken}\n', b" " * 65536 + b"{}\n"):
