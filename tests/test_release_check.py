@@ -164,6 +164,14 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(junit_counts(xml), {"tests": 2, "failures": 0, "errors": 0,
                                              "skipped": 1, "passed": 1})
 
+    def test_changelog_accepts_prose_in_non_latin_scripts(self):
+        for note in ("修复发布检查。", "सत्यापन में सुधार।"):
+            with self.subTest(note=note):
+                self.root.joinpath("CHANGELOG.md").write_text(
+                    f"## [1.2.3]\n\n{note}\n", encoding="utf-8",
+                )
+                self.assertEqual(self.statuses()[1]["changelog"], "pass")
+
     def test_changelog_needs_real_exact_version_entry(self):
         for changelog in ("## 1.2.30\n- Similar version.", "## [1.2.3]\n<!-- Not a note -->",
                           "```\n## [1.2.3]\n- In a fence\n```", "## 1.2.3\n- First\n## 1.2.3\n- Duplicate"):

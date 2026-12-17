@@ -65,7 +65,7 @@ def changelog_gate(text: str, version: str) -> bool:
             in_release = heading is not None and (heading[1] or heading[2]) == version
             if in_release:
                 matched += 1
-        elif in_release and re.match(r"^\s*(?:(?:[-*+]\s+|[0-9]+\.\s+)\S|[a-zA-Z0-9])", line):
+        elif in_release and re.match(r"^\s*(?:(?:[-*+]\s+|[0-9]+\.\s+)\S|[^\W_])", line):
             notes = True
     return matched == 1 and notes
 
