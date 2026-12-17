@@ -67,6 +67,9 @@ def changelog_gate(text: str, version: str) -> bool:
             pending_prose = False
             fence = marker[1]
             continue
+        if not pending_prose and re.match(r"^(?: {4}| {0,3}\t)", line):
+            # An indented code block cannot satisfy the release-note gate.
+            continue
         if re.match(r"^ {0,3}#{1,2}(?:[ \t]|$)", line):
             notes |= pending_prose
             pending_prose = False

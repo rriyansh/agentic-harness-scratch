@@ -245,6 +245,18 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual((code, err), (expected, ""))
                 self.assertEqual(json.loads(out)["decision"], "NO-GO" if expected else "GO")
 
+    def test_changelog_does_not_count_indented_example_code_as_notes(self):
+        for indent in ("    ", "\t", "  \t"):
+            with self.subTest(indent=indent):
+                changelog = self.root / "CHANGELOG.md"
+                example = f"## [1.2.3]\n\n{indent}pip install package==1.2.3\n"
+                changelog.write_text(example, encoding="utf-8")
+                code, out, err = self.cli("--json")
+                self.assertEqual((code, err, json.loads(out)["decision"]), (1, "", "NO-GO"))
+                changelog.write_text(example + "\n   Added the new check.\n", encoding="utf-8")
+                code, out, err = self.cli("--json")
+                self.assertEqual((code, err, json.loads(out)["decision"]), (0, "", "GO"))
+
     def test_byte_caps_and_duplicate_json(self):
         self.root.joinpath("tests.xml").write_bytes(b" " * 524289)
         self.assertEqual(self.statuses()[1]["tests"], "invalid")
