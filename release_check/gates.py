@@ -11,8 +11,10 @@ _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
                       r"(?:\+[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?\Z", re.ASCII)
 _COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-_TAG = re.compile(r"\A##\s+(?:\[([^\]]+)\]|(\S+))(?:\s+-\s+[0-9]{4}-[0-9]{2}-[0-9]{2})?\s*#*\s*\Z")
+_TAG = re.compile(r"\A##\s+(?:\[([^\]]+)\]|(\S+))(?:\s+-\s+[0-9]{4}-[0-9]{2}-[0-9]{2})?(?:[ \t]+#+)?[ \t]*\Z")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+_PROSE = re.compile(r"^ {0,3}[^\W_]")
 _TALLY = ("tests", "failures", "errors", "skipped")
 
 
@@ -51,6 +53,7 @@ def changelog_gate(text: str, version: str) -> bool:
     matched = 0
     in_release = False
     notes = False
+    pending_prose = False
     for line in text.splitlines():
         marker = _FENCE.match(line)
         if fence:
@@ -60,16 +63,29 @@ def changelog_gate(text: str, version: str) -> bool:
                 fence = None
             continue
         if marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            notes |= pending_prose
+            pending_prose = False
             fence = marker[1]
             continue
         if re.match(r"^ {0,3}#{1,2}(?:[ \t]|$)", line):
+            notes |= pending_prose
+            pending_prose = False
             heading = _TAG.fullmatch(line.strip())
             in_release = heading is not None and (heading[1] or heading[2]) == version
             if in_release:
                 matched += 1
-        elif in_release and re.match(r"^\s*(?:(?:[-*+]\s+|[0-9]+\.\s+)\S|[^\W_])", line):
-            notes = True
-    return matched == 1 and notes
+        elif in_release and _SETEXT.fullmatch(line) and pending_prose:
+            # The preceding prose belongs to another heading, not our release.
+            pending_prose = False
+            in_release = False
+        elif in_release and _PROSE.match(line):
+            pending_prose = True
+        else:
+            notes |= pending_prose
+            pending_prose = False
+            if in_release and re.match(r"^\s*(?:(?:[-*+]\s+|[0-9]+\.\s+)\S|[^\W_])", line):
+                notes = True
+    return matched == 1 and (notes or pending_prose)
 
 
 class _JUnitTreeBuilder(ET.TreeBuilder):

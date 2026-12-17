@@ -229,6 +229,22 @@ class ReleaseCheckTests(unittest.TestCase):
                 )
                 self.assertEqual(self.statuses()[1]["changelog"], "fail")
 
+    def test_changelog_uses_valid_heading_closers_and_setext_boundaries(self):
+        bodies = (
+            ("## [1.2.3]###\n- Notes.\n", 1),
+            ("## [1.2.3] ###\n- Notes.\n", 0),
+            ("## [1.2.3]\n\nOther release\n-------------\n- Unrelated.\n", 1),
+            ("## [1.2.3]\n\nOther\nrelease\n=============\n- Unrelated.\n", 1),
+            ("## [1.2.3]\n\nActual notes.\n\nOther release\n-------------\n", 0),
+            ("## [1.2.3]\n\nActual notes.\n", 0),
+        )
+        for body, expected in bodies:
+            with self.subTest(body=body):
+                (self.root / "CHANGELOG.md").write_text(body, encoding="utf-8")
+                code, out, err = self.cli("--json")
+                self.assertEqual((code, err), (expected, ""))
+                self.assertEqual(json.loads(out)["decision"], "NO-GO" if expected else "GO")
+
     def test_byte_caps_and_duplicate_json(self):
         self.root.joinpath("tests.xml").write_bytes(b" " * 524289)
         self.assertEqual(self.statuses()[1]["tests"], "invalid")
