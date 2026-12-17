@@ -101,6 +101,21 @@ class ReleaseCheckTests(unittest.TestCase):
                          ["inspect_candidate", "inspect_build", "inspect_changelog", "inspect_tests", None])
         self.assertNotIn("observation", records[0])
 
+    def test_standalone_cli_keeps_json_report_when_gate_fails(self):
+        checkout = Path(__file__).resolve().parents[1]
+        result = subprocess.run(
+            [sys.executable, "-m", "release_check", "--packet", "examples/packets/no-go", "--json"],
+            cwd=checkout, text=True, capture_output=True, timeout=15,
+        )
+        self.assertEqual((result.returncode, result.stderr), (1, ""))
+        report = json.loads(result.stdout)
+        self.assertEqual(report["decision"], "NO-GO")
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(
+            next(item for item in report["findings"] if item["gate"] == "tests")["status"],
+            "fail",
+        )
+
     def test_missing_required_evidence_fails_closed(self):
         self.root.joinpath("release.json").unlink()
         decision, status = self.statuses()
