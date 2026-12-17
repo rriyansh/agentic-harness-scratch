@@ -1,13 +1,34 @@
 """Append one JSON object per step; observations and prompts stay out by default."""
+from collections.abc import Iterable
 from dataclasses import asdict
 import io
 import json
 from pathlib import Path
+import stat
 from uuid import uuid4
 
 from .loop import Step
 
 MAX_RECORD_BYTES = 64 * 1024
+
+
+def validate_trace_path(path: Path, inputs: Iterable[Path]) -> None:
+    resolved = path.resolve()
+    protected = tuple(inputs)
+    if resolved in protected:
+        raise ValueError("--trace must not name an evidence input")
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return
+    if not stat.S_ISREG(mode):
+        raise ValueError("--trace must be a regular file; symlinks are not accepted")
+    for source in protected:
+        try:
+            if path.samefile(source):
+                raise ValueError("--trace must not alias an evidence input")
+        except FileNotFoundError:
+            continue
 
 
 class Trace:

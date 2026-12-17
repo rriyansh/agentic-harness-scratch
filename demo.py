@@ -9,6 +9,8 @@ import time
 
 from examples.sample_tools import build_tools
 from harness import Agent, Call, Finish, Policy, Step, Trace
+from harness.trace import validate_trace_path
+from release_check.evidence import LIMITS
 from release_check.runner import register_packet_check
 
 
@@ -50,6 +52,14 @@ def main() -> None:
                     allowed_tools={"echo", "bash_mock", "file_read"},
                     timeout_s=10, max_steps=4)
     fixture_directory = Path(__file__).resolve().parent / "examples"
+    inputs = [fixture_directory / "field-notes.txt"]
+    inputs.extend(fixture_directory / "packets" / packet / name
+                  for packet in ("go", "no-go") for name in LIMITS)
+    try:
+        validate_trace_path(args.trace, inputs)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
     if args.packet:
         policy = Policy(allowed_tools={"release_packet_check"}, timeout_s=10, max_steps=2, max_bytes=8192)
     registry = build_tools(policy, fixture_directory)

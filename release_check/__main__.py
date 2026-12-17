@@ -3,7 +3,8 @@ import argparse
 import json
 from pathlib import Path
 import sys
-import stat
+
+from harness.trace import validate_trace_path
 
 from .evidence import LIMITS
 from .runner import evaluate
@@ -20,23 +21,10 @@ def main(argv: list[str] | None = None) -> int:
         if not root.is_dir():
             parser.error("--packet must be an existing directory")
         if args.trace is not None:
-            trace_path = args.trace.resolve()
-            if trace_path in {root / name for name in LIMITS}:
-                parser.error("--trace must not name an evidence input")
             try:
-                mode = args.trace.lstat().st_mode
-            except FileNotFoundError:
-                pass
-            else:
-                if not stat.S_ISREG(mode):
-                    parser.error("--trace must be a regular file; symlinks are not accepted")
-            # An existing hardlink also must not modify any evidence input.
-            for name in LIMITS:
-                try:
-                    if args.trace.samefile(root / name):
-                        parser.error("--trace must not alias an evidence input")
-                except FileNotFoundError:
-                    continue
+                validate_trace_path(args.trace, (root / name for name in LIMITS))
+            except ValueError as exc:
+                parser.error(str(exc))
         report = evaluate(root, args.trace)
     except OSError as exc:
         detail = exc.strerror or str(exc)

@@ -1,5 +1,6 @@
 """Checks for demo behavior at the command-line entry point."""
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -54,6 +55,35 @@ class DemoCLITests(unittest.TestCase):
             events = [json.loads(line) for line in trace.read_text().splitlines()]
             self.assertEqual([event["run_id"] for event in events],
                              [summary["run_id"] for summary in summaries for _ in range(4)])
+
+    def test_trace_must_not_modify_demo_inputs_or_hardlinks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            checkout = Path(folder)
+            shutil.copy2(ROOT / "demo.py", checkout)
+            for name in ("examples", "harness", "release_check"):
+                shutil.copytree(ROOT / name, checkout / name)
+            note = checkout / "examples" / "field-notes.txt"
+            junit = checkout / "examples" / "packets" / "go" / "tests.xml"
+            alias = checkout / "alias.jsonl"
+            try:
+                alias.hardlink_to(junit)
+            except (OSError, NotImplementedError):
+                alias = None
+            cases = [(note, note, []), (junit, junit, ["--packet", "go"])]
+            if alias is not None:
+                cases.append((alias, junit, ["--packet", "go"]))
+            for trace, source, packet in cases:
+                with self.subTest(trace=trace):
+                    original = source.read_bytes()
+                    run = subprocess.run(
+                        [sys.executable, str(checkout / "demo.py"), "--json", "--trace",
+                         str(trace), *packet],
+                        capture_output=True, text=True, check=False, timeout=10,
+                    )
+                    self.assertEqual(run.returncode, 2, run.stderr)
+                    self.assertIn("an evidence input", run.stderr)
+                    self.assertEqual(run.stdout, "")
+                    self.assertEqual(source.read_bytes(), original)
 
     def test_unterminated_trace_remains_unchanged(self):
         with tempfile.TemporaryDirectory() as folder:
