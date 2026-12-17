@@ -116,6 +116,15 @@ class ReleaseCheckTests(unittest.TestCase):
             "fail",
         )
 
+    def test_packet_flag_requires_an_existing_directory(self):
+        existing_file = self.root / "release.json"
+        for path in (existing_file, self.root / "does-not-exist"):
+            with self.subTest(path=path.name), redirect_stderr(StringIO()) as error:
+                with self.assertRaises(SystemExit) as result:
+                    main(["--packet", str(path), "--json"])
+                self.assertEqual(result.exception.code, 2)
+                self.assertIn("--packet must be an existing directory", error.getvalue())
+
     def test_missing_required_evidence_fails_closed(self):
         self.root.joinpath("release.json").unlink()
         decision, status = self.statuses()

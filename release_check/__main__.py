@@ -17,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         root = args.packet.resolve()
+        if not root.is_dir():
+            parser.error("--packet must be an existing directory")
         if args.trace is not None:
             trace_path = args.trace.resolve()
             if trace_path in {root / name for name in LIMITS}:
