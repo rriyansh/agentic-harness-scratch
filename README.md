@@ -53,6 +53,20 @@ The first command exits 0 and reports `GO`; the second exits 1 and reports
 `NO-GO` with a failed tests finding. CLI usage and trace I/O errors exit 2.
 Use an explicit output filename outside the packet if saving either report.
 
+When assembling your own packet, set `release.json` and `build.json` to the
+same candidate version and full Git commit. Record the SHA-256 of the exact
+JUnit export from that candidate's successful build:
+
+~~~sh
+python -c "import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" examples/packets/go/tests.xml
+~~~
+
+Put that digest in `build.json` as `junit_sha256`. This hashes bytes, not the
+parsed XML: reformatting the report or changing its line endings changes the
+hash. Export fresh evidence for the intended build rather than adjusting a
+hash just to make a stale report pass. The included GO fixture is a working
+example of a consistent packet.
+
 ## Run the harness demo
 
 Requires Python 3.10 or newer. From the repository root:
