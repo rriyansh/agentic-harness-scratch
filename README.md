@@ -41,6 +41,18 @@ packet demo summaries also carry ordered tool/status records; the verifier
 checks those against the trace, not the contents of the release report.
 The checker does not authenticate the evidence producer or publish anything.
 
+To run the standalone checker without creating your own packet, use the
+bundled examples from the repository root:
+
+~~~sh
+python -m release_check --packet examples/packets/go --json
+python -m release_check --packet examples/packets/no-go --json
+~~~
+
+The first command exits 0 and reports `GO`; the second exits 1 and reports
+`NO-GO` with a failed tests finding. CLI usage and trace I/O errors exit 2.
+Use an explicit output filename outside the packet if saving either report.
+
 ## Run the harness demo
 
 Requires Python 3.10 or newer. From the repository root:
