@@ -86,6 +86,36 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(verify.returncode, 1, verify.stderr)
         self.assertIn("trace tool or status", verify.stderr)
 
+    def test_packet_archive_verifier_rejects_changed_report_contents(self):
+        root = Path(__file__).resolve().parents[1]
+        trace = self.root / "bound.jsonl"
+        summary_path = self.root / "bound.json"
+
+        def run(*args):
+            return subprocess.run([sys.executable, *args], cwd=root,
+                                  capture_output=True, text=True, timeout=15)
+
+        original = run("demo.py", "--packet", "no-go", "--json", "--trace", str(trace))
+        self.assertEqual(original.returncode, 1, original.stderr)
+        summary_path.write_text(original.stdout, encoding="utf-8")
+        self.assertEqual(run("-m", "harness.verify_trace", str(summary_path), str(trace)).returncode, 0)
+        events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+        self.assertIn("release_report_sha256", events[0])
+        self.assertNotIn("observation", events[0])
+        for changed_field in ("decision", "finding", "omitted"):
+            with self.subTest(changed_field=changed_field):
+                summary = json.loads(original.stdout)
+                if changed_field == "decision":
+                    summary["release_report"]["decision"] = "GO"
+                elif changed_field == "finding":
+                    summary["release_report"]["findings"][0]["detail"] = "Different evidence"
+                else:
+                    del summary["release_report"]
+                summary_path.write_text(json.dumps(summary), encoding="utf-8")
+                verify = run("-m", "harness.verify_trace", str(summary_path), str(trace))
+                self.assertEqual(verify.returncode, 1, verify.stderr)
+                self.assertIn("release report differs", verify.stderr)
+
     def test_go_report_links_hashes_and_trace(self):
         trace = self.root / "audit.jsonl"
         code, out, err = self.cli("--json", "--trace", str(trace))

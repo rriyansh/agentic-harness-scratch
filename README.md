@@ -36,9 +36,11 @@ fixed-name regular files:
 
 JSON findings link to local basenames, SHA-256 hashes, and sizes when evidence
 could be read. GO exits 0 and NO-GO exits 1; a denied or incomplete check is
-NO-GO. The trace does not record raw fixture contents or findings. Archived
-packet demo summaries also carry ordered tool/status records; the verifier
-checks those against the trace, not the contents of the release report.
+NO-GO. The trace does not record raw fixture contents or findings. For newly archived
+packet runs, the verifier checks ordered tool/status records and compares the
+saved report's SHA-256 against the trace. Older traces without this digest still
+verify their operational records only. This is a consistency check, not a
+signature or proof that the original evidence was authentic.
 The human-readable report includes JUnit testcase counts when available, even
 when the gate fails. Disabled GoogleTest cases are included in the report's
 skipped count, not as passes. The checker does not authenticate the evidence producer

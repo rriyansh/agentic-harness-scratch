@@ -1,6 +1,7 @@
 """Append one JSON object per step; observations and prompts stay out by default."""
 from collections.abc import Iterable
 from dataclasses import asdict
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -51,16 +52,32 @@ def _looks_like_trace_record(record: bytes) -> bool:
     )
 
 
+def release_report_digest(report: dict) -> str:
+    encoded = json.dumps(report, ensure_ascii=True, sort_keys=True, separators=(",", ":"),
+                         allow_nan=False).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 class Trace:
-    def __init__(self, path: Path, *, include_observation: bool = False):
+    def __init__(self, path: Path, *, include_observation: bool = False,
+                 include_release_report_digest: bool = False):
         self.path = Path(path)
         self.include_observation = include_observation
+        self.include_release_report_digest = include_release_report_digest
 
     def new_run(self) -> str:
         return uuid4().hex
 
     def append(self, run_id: str, step: Step) -> None:
         record = {"run_id": run_id, **asdict(step)}
+        if self.include_release_report_digest and step.tool == "release_packet_check" and step.status == "allowed":
+            try:
+                report = json.loads(step.observation)
+                if not isinstance(report, dict):
+                    raise ValueError("release report must be an object")
+                record["release_report_sha256"] = release_report_digest(report)
+            except (ValueError, RecursionError) as exc:
+                raise OSError("release tool did not produce a digestible report") from exc
         if not self.include_observation:
             del record["observation"]
         # Public labels are displayed to the caller but may include model text.

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import BinaryIO
 
-from .trace import MAX_RECORD_BYTES
+from .trace import MAX_RECORD_BYTES, release_report_digest
 _TERMINAL = {"finished", "failed", "timeout"}
 _EVENTS = {"allowed", "denied"} | _TERMINAL
 
@@ -95,6 +95,18 @@ def check_trace(summary: dict, handle: BinaryIO) -> str | None:
         if expected_records is not None and count <= len(expected_records):
             if "tool" not in event or expected_records[count - 1] != {"tool": event["tool"], "status": status}:
                 mismatch = "trace tool or status differs from the ordered step records"
+        if "release_report_sha256" in event:
+            expected_digest = event["release_report_sha256"]
+            report = summary.get("release_report")
+            if not isinstance(expected_digest, str) or re.fullmatch(r"[0-9a-f]{64}", expected_digest) is None:
+                raise ValueError(f"{name} has an invalid release-report digest")
+            if event.get("tool") != "release_packet_check" or status != "allowed":
+                mismatch = mismatch or "trace digest is not attached to a successful release check"
+            try:
+                if not isinstance(report, dict) or release_report_digest(report) != expected_digest:
+                    mismatch = "release report differs from the trace digest"
+            except (ValueError, RecursionError):
+                raise ValueError("summary contains an invalid release report") from None
         counts[status] += 1
         if status in _TERMINAL:
             fallback_status = status

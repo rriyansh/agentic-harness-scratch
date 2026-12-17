@@ -65,7 +65,8 @@ def main() -> None:
     registry = build_tools(policy, fixture_directory)
     if args.packet:
         register_packet_check(registry, fixture_directory / "packets" / args.packet)
-    agent = Agent(packet_plan if args.packet else describe_step, registry, policy, Trace(args.trace))
+    trace = Trace(args.trace, include_release_report_digest=bool(args.packet))
+    agent = Agent(packet_plan if args.packet else describe_step, registry, policy, trace)
     if not args.json:
         print("Agent harness | deterministic, local demo", flush=True)
 
