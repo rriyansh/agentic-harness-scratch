@@ -175,6 +175,16 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(xml=xml), self.assertRaises(InvalidEvidence):
                 junit_counts(xml)
 
+    def test_junit_accepts_declaration_words_as_captured_log_text(self):
+        self.junit(
+            '<testsuite><testcase name="html render"/>'
+            '<system-out><![CDATA[Rendered <!DOCTYPE html> in a test log.]]></system-out>'
+            '<!-- literal <!ENTITY text from a test description -->'
+            '</testsuite>'
+        )
+        code, out, err = self.cli("--json")
+        self.assertEqual((code, err, json.loads(out)["decision"]), (0, "", "GO"))
+
     def test_nested_suites_use_case_level_counts(self):
         xml = ('<testsuites tests="2" skipped="1"><testsuite tests="1"><testcase/>'
                '</testsuite><testsuite><testcase><skipped/></testcase></testsuite></testsuites>')

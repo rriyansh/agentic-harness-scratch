@@ -72,11 +72,17 @@ def changelog_gate(text: str, version: str) -> bool:
     return matched == 1 and notes
 
 
-def junit_counts(text: str) -> dict[str, int]:
-    if re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", text, flags=re.IGNORECASE):
+class _JUnitTreeBuilder(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        # Reject an actual declaration, not characters printed in a captured log.
         raise InvalidEvidence("DTD and entity declarations are not accepted")
+
+
+def junit_counts(text: str) -> dict[str, int]:
     try:
-        root = ET.fromstring(text)
+        root = ET.fromstring(text, parser=ET.XMLParser(target=_JUnitTreeBuilder()))
+    except InvalidEvidence:
+        raise
     except (ET.ParseError, ValueError, UnicodeError) as exc:
         raise InvalidEvidence("malformed JUnit XML") from exc
 
