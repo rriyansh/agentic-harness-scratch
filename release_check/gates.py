@@ -12,7 +12,7 @@ _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 _COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _TAG = re.compile(r"\A##\s+(?:\[([^\]]+)\]|(\S+))(?:\s+-\s+[0-9]{4}-[0-9]{2}-[0-9]{2})?\s*#*\s*\Z")
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _TALLY = ("tests", "failures", "errors", "skipped")
 
 
@@ -54,13 +54,15 @@ def changelog_gate(text: str, version: str) -> bool:
     for line in text.splitlines():
         marker = _FENCE.match(line)
         if fence:
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence):
+            # Closing fences may be longer, but cannot contain trailing text.
+            if (marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence)
+                    and not marker[2].strip(" \t")):
                 fence = None
             continue
-        if marker:
+        if marker and (marker[1][0] == "~" or "`" not in marker[2]):
             fence = marker[1]
             continue
-        if re.match(r"^ {0,3}#{1,2}\s", line):
+        if re.match(r"^ {0,3}#{1,2}(?:[ \t]|$)", line):
             heading = _TAG.fullmatch(line.strip())
             in_release = heading is not None and (heading[1] or heading[2]) == version
             if in_release:

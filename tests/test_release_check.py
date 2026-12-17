@@ -196,6 +196,29 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.root.joinpath("CHANGELOG.md").write_text(changelog, encoding="utf-8")
                 self.assertEqual(self.statuses()[1]["changelog"], "fail")
 
+    def test_changelog_closes_fences_only_on_unadorned_matching_markers(self):
+        for fence in ("```", "~~~"):
+            for alleged_end in (fence + "python", fence[:2]):
+                with self.subTest(fence=fence, alleged_end=alleged_end):
+                    changelog = self.root / "CHANGELOG.md"
+                    opening = f"{fence}text\n{alleged_end}\n"
+                    entry = "## [1.2.3]\n- Candidate notes.\n"
+                    closing = f"{fence + fence[0]}  \t\n"
+                    changelog.write_text(opening + entry + closing, encoding="utf-8")
+                    code, out, err = self.cli("--json")
+                    self.assertEqual((code, err, json.loads(out)["decision"]), (1, "", "NO-GO"))
+                    changelog.write_text(opening + closing + entry, encoding="utf-8")
+                    code, out, err = self.cli("--json")
+                    self.assertEqual((code, err, json.loads(out)["decision"]), (0, "", "GO"))
+
+    def test_empty_atx_heading_ends_candidate_release_section(self):
+        for heading in ("#", "##"):
+            with self.subTest(heading=heading):
+                (self.root / "CHANGELOG.md").write_text(
+                    f"## [1.2.3]\n{heading}\n- Notes for the next section.\n", encoding="utf-8",
+                )
+                self.assertEqual(self.statuses()[1]["changelog"], "fail")
+
     def test_byte_caps_and_duplicate_json(self):
         self.root.joinpath("tests.xml").write_bytes(b" " * 524289)
         self.assertEqual(self.statuses()[1]["tests"], "invalid")
