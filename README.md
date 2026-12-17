@@ -40,7 +40,8 @@ NO-GO. The trace does not record raw fixture contents or findings. Archived
 packet demo summaries also carry ordered tool/status records; the verifier
 checks those against the trace, not the contents of the release report.
 The human-readable report includes JUnit testcase counts when available, even
-when the gate fails. The checker does not authenticate the evidence producer
+when the gate fails. Disabled GoogleTest cases are included in the report's
+skipped count, not as passes. The checker does not authenticate the evidence producer
 or publish anything.
 
 To run the standalone checker without creating your own packet, use the

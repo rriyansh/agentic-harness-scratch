@@ -15,7 +15,7 @@ _TAG = re.compile(r"\A##\s+(?:\[([^\]]+)\]|(\S+))(?:\s+-\s+[0-9]{4}-[0-9]{2}-[0-
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 _PROSE = re.compile(r"^ {0,3}[^\W_]")
-_TALLY = ("tests", "failures", "errors", "skipped")
+_TALLY = ("tests", "failures", "errors", "skipped", "disabled")
 
 
 @dataclass(frozen=True)
@@ -131,10 +131,14 @@ def junit_counts(text: str) -> dict[str, int]:
                     if any(descendant is not child and tag(descendant) in evidence_tags
                            for descendant in child.iter()):
                         raise InvalidEvidence("JUnit outcome or test is hidden inside a testcase child")
-                if len(outcomes) > 1:
+                # GoogleTest emits disabled cases without a <skipped/> child.
+                disabled = (part.get("status") == "notrun" or part.get("result") == "suppressed")
+                if len(outcomes) > 1 or (disabled and outcomes):
                     raise InvalidEvidence("JUnit testcase has conflicting outcomes")
                 totals["tests"] += 1
-                if outcomes:
+                if disabled:
+                    totals["disabled"] += 1
+                elif outcomes:
                     totals[{"failure": "failures", "error": "errors", "skipped": "skipped"}[outcomes[0]]] += 1
             elif any(tag(child) in ("testcase", "testsuite", "testsuites", "failure", "error", "skipped")
                      for child in part.iter()):
@@ -147,6 +151,8 @@ def junit_counts(text: str) -> dict[str, int]:
         return totals
 
     result = walk(root, 1)
+    # Keep the public report schema: skipped includes disabled cases.
+    result["skipped"] += result.pop("disabled")
     result["passed"] = result["tests"] - result["failures"] - result["errors"] - result["skipped"]
     return result
 

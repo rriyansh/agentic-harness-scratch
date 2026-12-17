@@ -185,6 +185,26 @@ class ReleaseCheckTests(unittest.TestCase):
         code, out, err = self.cli("--json")
         self.assertEqual((code, err, json.loads(out)["decision"]), (0, "", "GO"))
 
+    def test_gtest_disabled_cases_do_not_count_as_passing(self):
+        disabled = '<testcase name="DISABLED_check" status="notrun" result="suppressed"/>'
+        passing = '<testcase name="check" status="run" result="completed"/>'
+        ordinary_skip = '<testcase name="skipped"><skipped/></testcase>'
+        for cases, tests, skipped, expected in (
+            (disabled, 1, 0, 1),
+            (disabled + ordinary_skip + passing, 3, 1, 0),
+        ):
+            with self.subTest(tests=tests):
+                self.junit(f'<testsuites tests="{tests}" disabled="1">'
+                           f'<testsuite tests="{tests}" disabled="1" skipped="{skipped}">'
+                           f'{cases}</testsuite></testsuites>')
+                code, out, err = self.cli("--json")
+                self.assertEqual((code, err), (expected, ""))
+                report = json.loads(out)
+                self.assertEqual(report["decision"], "NO-GO" if expected else "GO")
+                finding = next(item for item in report["findings"] if item["gate"] == "tests")
+                self.assertEqual(finding["counts"]["passed"], tests - skipped - 1)
+                self.assertEqual(finding["counts"]["skipped"], skipped + 1)
+
     def test_nested_suites_use_case_level_counts(self):
         xml = ('<testsuites tests="2" skipped="1"><testsuite tests="1"><testcase/>'
                '</testsuite><testsuite><testcase><skipped/></testcase></testsuite></testsuites>')
