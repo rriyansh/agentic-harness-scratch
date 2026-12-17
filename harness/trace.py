@@ -1,6 +1,7 @@
 """Append one JSON object per step; observations and prompts stay out by default."""
 from collections.abc import Iterable
 from dataclasses import asdict
+import errno
 import hashlib
 import io
 import json
@@ -14,8 +15,24 @@ from .loop import Step
 MAX_RECORD_BYTES = 64 * 1024
 
 
+def resolve_cli_path(path: Path) -> Path:
+    try:
+        try:
+            return path.resolve(strict=True)
+        except FileNotFoundError:
+            # New trace paths are valid even though their leaf does not exist.
+            return path.resolve()
+    except RuntimeError as exc:
+        # Python before 3.13 reports symlink cycles from resolve as RuntimeError.
+        raise OSError(errno.ELOOP, "path contains a symbolic link loop") from exc
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise OSError(errno.ELOOP, "path contains a symbolic link loop") from exc
+        raise
+
+
 def validate_trace_path(path: Path, inputs: Iterable[Path]) -> None:
-    resolved = path.resolve()
+    resolved = resolve_cli_path(path)
     protected = tuple(inputs)
     if resolved in protected:
         raise ValueError("--trace must not name an evidence input")

@@ -172,6 +172,28 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(result.exception.code, 2)
                 self.assertIn("--packet must be an existing directory", error.getvalue())
 
+    def test_cyclic_symlink_is_an_operational_error_not_a_no_go(self):
+        checkout = Path(__file__).resolve().parents[1]
+        loop = self.root / "loop"
+        try:
+            loop.symlink_to(loop.name)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        for invocation in (
+            ["-m", "release_check", "--packet", str(loop)],
+            ["-m", "release_check", "--packet", str(self.root), "--trace", str(loop)],
+            ["demo.py", "--trace", str(loop)],
+        ):
+            with self.subTest(invocation=invocation):
+                result = subprocess.run(
+                    [sys.executable, *invocation, "--json"], cwd=checkout,
+                    text=True, capture_output=True, timeout=15,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("symbolic link loop", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(result.stdout)
+
     def test_missing_required_evidence_fails_closed(self):
         self.root.joinpath("release.json").unlink()
         decision, status = self.statuses()

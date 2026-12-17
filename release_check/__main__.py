@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from harness.trace import validate_trace_path
+from harness.trace import resolve_cli_path, validate_trace_path
 
 from .evidence import LIMITS
 from .runner import evaluate
@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--trace", type=Path, help="Append local JSONL events to this file")
     args = parser.parse_args(argv)
     try:
-        root = args.packet.resolve()
+        root = resolve_cli_path(args.packet)
         if not root.is_dir():
             parser.error("--packet must be an existing directory")
         if args.trace is not None:
