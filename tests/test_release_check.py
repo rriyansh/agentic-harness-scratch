@@ -124,6 +124,15 @@ class ReleaseCheckTests(unittest.TestCase):
             "fail",
         )
 
+    def test_standalone_cli_explains_an_interrupted_trace(self):
+        trace = self.root / "interrupted.jsonl"
+        raw = b'{"run_id":"interrupted"'
+        trace.write_bytes(raw)
+        code, out, err = self.cli("--trace", str(trace), "--json")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("existing trace does not end with a newline; choose a new trace path", err)
+        self.assertEqual(trace.read_bytes(), raw)
+
     def test_packet_flag_requires_an_existing_directory(self):
         existing_file = self.root / "release.json"
         for path in (existing_file, self.root / "does-not-exist"):

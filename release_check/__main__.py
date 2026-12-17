@@ -38,8 +38,10 @@ def main(argv: list[str] | None = None) -> int:
                 except FileNotFoundError:
                     continue
         report = evaluate(root, args.trace)
-    except OSError:
-        print("Could not read the packet location or write the trace.", file=sys.stderr)
+    except OSError as exc:
+        detail = exc.strerror or str(exc)
+        print(f"release-check: could not read the packet location or write the trace: {detail}",
+              file=sys.stderr)
         return 2
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=True))
