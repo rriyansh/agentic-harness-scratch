@@ -4,6 +4,7 @@ from dataclasses import asdict
 import io
 import json
 from pathlib import Path
+import re
 import stat
 from uuid import uuid4
 
@@ -31,6 +32,25 @@ def validate_trace_path(path: Path, inputs: Iterable[Path]) -> None:
             continue
 
 
+def _looks_like_trace_record(record: bytes) -> bool:
+    try:
+        value = json.loads(record.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(value, dict):
+        return False
+    run_id = value.get("run_id")
+    index = value.get("index")
+    status = value.get("status")
+    return (
+        isinstance(run_id, str) and re.fullmatch(r"[0-9a-f]{32}", run_id) is not None
+        and type(index) is int and index > 0
+        and isinstance(status, str)
+        and status in ("allowed", "denied", "finished", "failed", "timeout")
+        and "tool" in value and (value["tool"] is None or isinstance(value["tool"], str))
+    )
+
+
 class Trace:
     def __init__(self, path: Path, *, include_observation: bool = False):
         self.path = Path(path)
@@ -50,8 +70,17 @@ class Trace:
         if len(line) > MAX_RECORD_BYTES:
             raise OSError("trace record exceeds 64 KiB; disable observation recording or shorten the observation")
         with self.path.open("a+b") as handle:
-            if handle.seek(0, io.SEEK_END):
-                handle.seek(-1, io.SEEK_END)
-                if handle.read(1) != b"\n":
+            end = handle.seek(0, io.SEEK_END)
+            if end:
+                offset = max(0, end - MAX_RECORD_BYTES - 1)
+                handle.seek(offset)
+                tail = handle.read(MAX_RECORD_BYTES + 1)
+                if not tail.endswith(b"\n"):
                     raise OSError("existing trace does not end with a newline; choose a new trace path")
+                _, boundary, record = tail[:-1].rpartition(b"\n")
+                # Read at most one bounded record and its preceding delimiter.
+                if (offset and not boundary) or len(record) + 1 > MAX_RECORD_BYTES:
+                    raise OSError("existing trace has an oversized last record; choose a new trace path")
+                if not _looks_like_trace_record(record):
+                    raise OSError("existing file does not end with a trace record; choose a new trace path")
             handle.write(line)

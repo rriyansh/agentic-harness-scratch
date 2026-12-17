@@ -78,7 +78,7 @@ python demo.py
 python -m unittest discover
 ~~~
 
-The demo updates the active row with carriage returns and ANSI in an interactive terminal. Redirected output uses one complete line per step. Use `python demo.py --delay 0` for immediate updates or `python demo.py --trace my-run.jsonl` to choose a trace path. The default `agent-trace.jsonl` is ignored by Git and appended across invocations. If an existing trace lacks a trailing newline, the demo refuses to append and leaves it unchanged. Choose a new trace path so an incomplete last record is not joined to a new one.
+The demo updates the active row with carriage returns and ANSI in an interactive terminal. Redirected output uses one complete line per step. Use `python demo.py --delay 0` for immediate updates or `python demo.py --trace my-run.jsonl` to choose a trace path. The default `agent-trace.jsonl` is ignored by Git and appended across invocations. If an existing nonempty file does not end with a complete trace record, the demo refuses to append and leaves it unchanged. Choose a new trace path for unrelated files or incomplete traces.
 
 The mock model acknowledges its request, asks to run a command that the policy denies, recovers by reading an approved note, and finishes with the note. Each row shows public intent, tool, policy result and observation; the summary table shows outcomes again without the observations.
 

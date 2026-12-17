@@ -85,6 +85,21 @@ class DemoCLITests(unittest.TestCase):
                     self.assertEqual(run.stdout, "")
                     self.assertEqual(source.read_bytes(), original)
 
+    def test_newline_terminated_unrelated_file_remains_unchanged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trace = Path(folder) / "existing.txt"
+            for original in (b"Quarterly notes\n", b'{"note":"keep this"}\n', b'{broken}\n'):
+                with self.subTest(original=original):
+                    trace.write_bytes(original)
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "demo.py"), "--trace", str(trace), "--json"],
+                        capture_output=True, text=True, check=False, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertFalse(result.stdout)
+                    self.assertIn("does not end with a trace record", result.stderr)
+                    self.assertEqual(trace.read_bytes(), original)
+
     def test_unterminated_trace_remains_unchanged(self):
         with tempfile.TemporaryDirectory() as folder:
             trace = Path(folder) / "trace.jsonl"
