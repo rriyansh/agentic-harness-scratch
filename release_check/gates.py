@@ -14,7 +14,7 @@ _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _TAG = re.compile(r"\A##\s+(?:\[([^\]]+)\]|(\S+))(?:\s+-\s+[0-9]{4}-[0-9]{2}-[0-9]{2})?(?:[ \t]+#+)?[ \t]*\Z")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
-_PROSE = re.compile(r"^ {0,3}[^\W_]")
+_PROSE = re.compile(r"^ {0,3}(?:(?:\*{1,3}|_{1,3})(?=[^\W_]))?[^\W_]")
 _TALLY = ("tests", "failures", "errors", "skipped", "disabled")
 
 

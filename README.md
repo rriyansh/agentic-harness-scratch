@@ -46,6 +46,10 @@ when the gate fails. Disabled GoogleTest cases are included in the report's
 skipped count, not as passes. The checker does not authenticate the evidence producer
 or publish anything.
 
+For example, use a Markdown version heading like `## [1.2.3]` followed by a
+note such as `**Fixed:** Restore the release check.` Use the same version in
+`release.json`. A fenced or indented example by itself is not a release note.
+
 To run the standalone checker without creating your own packet, use the
 bundled examples from the repository root:
 
