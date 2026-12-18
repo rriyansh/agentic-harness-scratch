@@ -271,6 +271,15 @@ class ReleaseCheckTests(unittest.TestCase):
                 )
                 self.assertEqual(self.statuses()[1]["changelog"], "pass")
 
+    def test_changelog_accepts_emphasized_notes_but_not_emphasized_setext_headings(self):
+        changelog = self.root / "CHANGELOG.md"
+        for prose in ("**Fixed:** Restore pending releases.", "_Updated:_ clarified evidence."):
+            with self.subTest(prose=prose):
+                changelog.write_text(f"## [1.2.3]\n\n{prose}\n", encoding="utf-8")
+                self.assertEqual(self.statuses()[1]["changelog"], "pass")
+        changelog.write_text("## [1.2.3]\n\n**Different release**\n---------------------\n", encoding="utf-8")
+        self.assertEqual(self.statuses()[1]["changelog"], "fail")
+
     def test_changelog_needs_real_exact_version_entry(self):
         for changelog in ("## 1.2.30\n- Similar version.", "## [1.2.3]\n<!-- Not a note -->",
                           "```\n## [1.2.3]\n- In a fence\n```", "## 1.2.3\n- First\n## 1.2.3\n- Duplicate"):
