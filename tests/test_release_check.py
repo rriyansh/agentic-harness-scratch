@@ -10,13 +10,20 @@ from io import StringIO
 
 from release_check.__main__ import main
 from release_check.evidence import InvalidEvidence
-from release_check.gates import candidate, junit_counts
+from release_check.gates import candidate, changelog_gate, junit_counts
 from release_check.runner import evaluate, register_packet_check
 from harness import Policy, PolicyError, ToolRegistry
 from harness.sandbox import Deadline
 
 
 class ReleaseCheckTests(unittest.TestCase):
+    def test_changelog_keeps_comment_examples_inside_code_fences_literal(self):
+        example = "## [1.2.3]\n```html\n<!-- comment example\n```\n- Render updated examples.\n"
+        self.assertTrue(changelog_gate(example, "1.2.3"))
+        self.assertFalse(changelog_gate(example.replace("- Render updated examples.\n", ""), "1.2.3"))
+        with self.assertRaisesRegex(InvalidEvidence, "unclosed HTML comment"):
+            changelog_gate(example + "<!-- unfinished prose comment\n", "1.2.3")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

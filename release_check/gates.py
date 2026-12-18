@@ -46,21 +46,41 @@ def candidate(data: dict) -> tuple[str, str]:
 
 def changelog_gate(text: str, version: str) -> bool:
     """Require one version heading with at least one nonempty content line."""
-    text = re.sub(r"<!--[\s\S]*?-->", "", text)
-    if "<!--" in text:
-        raise InvalidEvidence("changelog contains an unclosed HTML comment")
+    comment = False
     fence = None
     matched = 0
     in_release = False
     notes = False
     pending_prose = False
     for line in text.splitlines():
-        marker = _FENCE.match(line)
         if fence:
+            marker = _FENCE.match(line)
             # Closing fences may be longer, but cannot contain trailing text.
             if (marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence)
                     and not marker[2].strip(" \t")):
                 fence = None
+            continue
+        if not comment:
+            marker = _FENCE.match(line)
+            if marker and (marker[1][0] == "~" or "`" not in marker[2]):
+                notes |= pending_prose
+                pending_prose = False
+                fence = marker[1]
+                continue
+        parts = []
+        while line:
+            if comment:
+                _, end, line = line.partition("-->")
+                if not end:
+                    break
+                comment = False
+            else:
+                before, opening, line = line.partition("<!--")
+                parts.append(before)
+                comment = bool(opening)
+        line = "".join(parts)
+        marker = _FENCE.match(line)
+        if comment:
             continue
         if marker and (marker[1][0] == "~" or "`" not in marker[2]):
             notes |= pending_prose
@@ -88,6 +108,8 @@ def changelog_gate(text: str, version: str) -> bool:
             pending_prose = False
             if in_release and re.match(r"^\s*(?:(?:[-*+]\s+|[0-9]+\.\s+)\S|[^\W_])", line):
                 notes = True
+    if comment:
+        raise InvalidEvidence("changelog contains an unclosed HTML comment")
     return matched == 1 and (notes or pending_prose)
 
 
